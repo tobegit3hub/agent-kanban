@@ -37,9 +37,9 @@ body {
   border-radius: 6px;
   font-size: 13px;
 }
-.new-task input.proj { flex: 0 0 110px; }
-.new-task input:not(.proj):nth-of-type(2) { flex: 1; }
-.new-task input:not(.proj):nth-of-type(3) { flex: 1.5; }
+.new-task input.proj { flex: 0 0 100px; }
+.new-task input:not(.proj):nth-of-type(3) { flex: 1; }
+.new-task input:not(.proj):nth-of-type(4) { flex: 1.5; }
 
 .filter {
   display: flex;
@@ -160,6 +160,13 @@ body {
 .proj-chip {
   background: #e0e7ff;
   color: #3730a3;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-weight: 600;
+}
+.user-chip {
+  background: #fef3c7;
+  color: #92400e;
   border-radius: 999px;
   padding: 1px 8px;
   font-weight: 600;

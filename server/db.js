@@ -18,7 +18,9 @@ db.exec(schema);
 
 // Idempotent column migrations for DBs created before a column existed.
 ensureColumn('tasks', 'project', `TEXT NOT NULL DEFAULT 'default'`);
+ensureColumn('tasks', 'user_id', `TEXT NOT NULL DEFAULT 'default'`);
 ensureColumn('agents', 'projects', `TEXT NOT NULL DEFAULT '["*"]'`);
+ensureColumn('agents', 'user_ids', `TEXT NOT NULL DEFAULT '["*"]'`);
 
 function ensureColumn(table, column, ddl) {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all();

@@ -8,7 +8,7 @@ export function registerRoutes(app) {
   });
 
   app.post('/api/tasks', async (req, reply) => {
-    const { title, description = '', project = 'default' } = req.body || {};
+    const { title, description = '', project = 'default', user_id = 'default' } = req.body || {};
     if (!title || typeof title !== 'string') {
       reply.code(400);
       return { error: 'title required' };
@@ -21,7 +21,16 @@ export function registerRoutes(app) {
       reply.code(400);
       return { error: 'project must be a non-empty string' };
     }
-    const task = dispatcher.createTopLevelTask({ project: project.trim(), title, description });
+    if (typeof user_id !== 'string' || !user_id.trim()) {
+      reply.code(400);
+      return { error: 'user_id must be a non-empty string' };
+    }
+    const task = dispatcher.createTopLevelTask({
+      project: project.trim(),
+      user_id: user_id.trim(),
+      title,
+      description,
+    });
     return { task };
   });
 
@@ -58,5 +67,9 @@ export function registerRoutes(app) {
 
   app.get('/api/projects', async () => {
     return { projects: repo.listProjects() };
+  });
+
+  app.get('/api/users', async () => {
+    return { users: repo.listUsers() };
   });
 }

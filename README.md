@@ -58,30 +58,37 @@ node agent/client.js --name=tester   --capabilities=test
 Open http://127.0.0.1:4000, type a title, click **Create**, and watch the card
 walk across the board as agents pick it up.
 
-### Project-scoped teams
+### Project + user_id scoping
 
-A *project* is a free-form tag attached to every task (defaults to
-`default`). Agents can declare which projects they serve via `--projects=`;
-the dispatcher only assigns a task to an agent whose project list contains
-the task's project (or `*`, which means "any project").
+Every task carries two free-form routing tags:
+
+- `project` — defaults to `default`
+- `user_id` — defaults to `default`
+
+Agents declare allow-lists for both at registration via `--projects=` and
+`--user_ids=`; the dispatcher only assigns a task to an agent whose
+allow-lists contain the task's project **and** user_id (or `*`, which is the
+"any" wildcard for that dimension).
 
 The `agent/team.js` launcher spins up the canonical 5-role team — PM,
-architect, reviewer, tester, and N parallel devs — all bound to one project:
+architect, reviewer, tester, and N parallel devs — all bound to one
+(project, user_id) pair:
 
 ```bash
-# Spawn one team per project, in separate terminals:
-npm run team -- --project=alpha --devs=2
-npm run team -- --project=beta  --devs=3
+# Spawn one team per (project, user) tuple, in separate terminals:
+npm run team -- --project=alpha --user_id=alice --devs=2
+npm run team -- --project=alpha --user_id=bob   --devs=2
+npm run team -- --project=beta  --user_id=alice --devs=3
 
-# Then create tasks in each project from the UI (the "project" input on the
-# topbar) or via the API:
+# Create tasks via the UI (project + user_id inputs on the topbar) or API:
 curl -X POST http://127.0.0.1:4000/api/tasks \
   -H 'content-type: application/json' \
-  -d '{"title":"Build login","project":"alpha"}'
+  -d '{"title":"Build login","project":"alpha","user_id":"alice"}'
 ```
 
-Tasks created in `alpha` are only ever picked up by `*-alpha` agents, and
-vice versa. The board has a project filter in the topbar and shows a project
+Tasks created with `project=alpha,user_id=alice` are only ever picked up by
+agents whose allow-lists cover that pair. The board exposes a project filter
+*and* a user filter in the topbar and shows both a project chip and a user
 chip on every card.
 
 ### Frontend dev mode
@@ -96,7 +103,7 @@ npm run web:dev              # vite dev server on :5173 with API/WS proxy
 **Client → Server**
 
 ```json
-{ "type": "register", "name": "coder", "capabilities": ["implement"], "projects": ["alpha","beta"] }
+{ "type": "register", "name": "coder", "capabilities": ["implement"], "projects": ["alpha","beta"], "user_ids": ["alice","bob"] }
 { "type": "task_progress", "task_id": 17, "message": "..." }
 { "type": "task_completed", "task_id": 17,
   "artifacts": [ { "kind": "code", "content": "..." } ],
@@ -136,6 +143,7 @@ The UI subscribes to a fan-out channel and reloads on
 | DELETE | `/api/tasks/:id`        | delete (cascades to descendants)   |
 | GET    | `/api/agents`           | connected/known agents             |
 | GET    | `/api/projects`         | distinct project tags in use       |
+| GET    | `/api/users`            | distinct user_id tags in use       |
 
 ## Demoing failure
 

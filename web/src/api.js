@@ -11,11 +11,11 @@ export async function fetchTaskDetail(id) {
   return r.json();
 }
 
-export async function createTask({ title, description, project }) {
+export async function createTask({ title, description, project, user_id }) {
   const r = await fetch('/api/tasks', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ title, description, project }),
+    body: JSON.stringify({ title, description, project, user_id }),
   });
   if (!r.ok) {
     const err = await r.json().catch(() => ({ error: 'failed' }));
@@ -28,6 +28,12 @@ export async function fetchProjects() {
   const r = await fetch('/api/projects');
   if (!r.ok) throw new Error('failed to fetch projects');
   return (await r.json()).projects;
+}
+
+export async function fetchUsers() {
+  const r = await fetch('/api/users');
+  if (!r.ok) throw new Error('failed to fetch users');
+  return (await r.json()).users;
 }
 
 export async function unblockTask(id) {

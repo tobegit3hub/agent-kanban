@@ -39,7 +39,7 @@ function kick() {
     const cap = capabilityFor(cur.type, cur.stage);
     if (!cap) continue; // nothing to dispatch for this stage
 
-    const agentId = ws.pickIdleAgent(cap, cur.project);
+    const agentId = ws.pickIdleAgent(cap, cur.project, cur.user_id);
     if (!agentId) continue;
 
     const updated = repo.updateTask(cur.id, { status: 'in_progress', assigned_agent_id: agentId });
@@ -96,6 +96,7 @@ function completeTask({ agent_id, task_id, artifacts, child_tasks }) {
     for (const c of child_tasks) {
       const child = repo.createTask({
         project: task.project,
+        user_id: task.user_id,
         type: childType,
         parent_id: task.id,
         title: c.title || 'untitled',
@@ -193,9 +194,9 @@ function unblockTask(taskId, { resetStage } = {}) {
   return updated;
 }
 
-function createTopLevelTask({ project = 'default', title, description }) {
-  const task = repo.createTask({ project, type: 'original', title, description, stage: 'backlog' });
-  repo.logEvent({ task_id: task.id, type: 'created', payload: { type: 'original', project } });
+function createTopLevelTask({ project = 'default', user_id = 'default', title, description }) {
+  const task = repo.createTask({ project, user_id, type: 'original', title, description, stage: 'backlog' });
+  repo.logEvent({ task_id: task.id, type: 'created', payload: { type: 'original', project, user_id } });
   ws.broadcastWeb({ type: 'task_changed', task });
   kick();
   return task;

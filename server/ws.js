@@ -77,12 +77,13 @@ function handleAgentMessage(ws, msg, ctx) {
     const name = msg.name || `agent-${id.slice(0, 4)}`;
     const capabilities = Array.isArray(msg.capabilities) ? msg.capabilities : [];
     const projects = Array.isArray(msg.projects) && msg.projects.length ? msg.projects : ['*'];
-    repo.upsertAgent({ id, name, capabilities, projects, status: 'online' });
-    agentSockets.set(id, { ws, name, capabilities, projects, busy: false, lastPong: Date.now() });
+    const user_ids = Array.isArray(msg.user_ids) && msg.user_ids.length ? msg.user_ids : ['*'];
+    repo.upsertAgent({ id, name, capabilities, projects, user_ids, status: 'online' });
+    agentSockets.set(id, { ws, name, capabilities, projects, user_ids, busy: false, lastPong: Date.now() });
     ctx.agentId = id;
     send(ws, { type: 'welcome', agent_id: id });
     broadcastWeb({ type: 'agent_changed', agent: repo.getAgent(id) });
-    repo.logEvent({ type: 'agent_online', payload: { agent_id: id, name, capabilities, projects } });
+    repo.logEvent({ type: 'agent_online', payload: { agent_id: id, name, capabilities, projects, user_ids } });
     dispatcher?.kick();
     return;
   }
@@ -146,11 +147,12 @@ function handleAgentDisconnect(agentId) {
   dispatcher?.kick();
 }
 
-export function pickIdleAgent(capability, project) {
+export function pickIdleAgent(capability, project, user_id) {
   for (const [id, conn] of agentSockets) {
     if (conn.busy) continue;
     if (!conn.capabilities.includes(capability)) continue;
     if (!agentServesProject(conn, project)) continue;
+    if (!agentServesUser(conn, user_id)) continue;
     if (conn.ws.readyState !== conn.ws.OPEN) continue;
     return id;
   }
@@ -160,6 +162,11 @@ export function pickIdleAgent(capability, project) {
 function agentServesProject(conn, project) {
   const list = conn.projects || ['*'];
   return list.includes('*') || list.includes(project);
+}
+
+function agentServesUser(conn, user_id) {
+  const list = conn.user_ids || ['*'];
+  return list.includes('*') || list.includes(user_id);
 }
 
 export function sendToAgent(agentId, message) {

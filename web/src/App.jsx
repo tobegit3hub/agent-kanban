@@ -6,6 +6,7 @@ import {
   fetchProjects,
   fetchTaskDetail,
   fetchTasks,
+  fetchUsers,
   openLiveSocket,
   unblockTask,
 } from './api.js';
@@ -32,11 +33,14 @@ export default function App() {
   const [tasks, setTasks] = useState([]);
   const [agents, setAgents] = useState([]);
   const [projects, setProjects] = useState([]);
+  const [users, setUsers] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [filterProject, setFilterProject] = useState('all');
+  const [filterUser, setFilterUser] = useState('all');
   const [newTitle, setNewTitle] = useState('');
   const [newDesc, setNewDesc] = useState('');
   const [newProject, setNewProject] = useState('default');
+  const [newUser, setNewUser] = useState('default');
 
   const reloadAgents = useCallback(async () => {
     try { setAgents(await fetchAgents()); } catch { /* ignore */ }
@@ -44,25 +48,33 @@ export default function App() {
   const reloadProjects = useCallback(async () => {
     try { setProjects(await fetchProjects()); } catch { /* ignore */ }
   }, []);
+  const reloadUsers = useCallback(async () => {
+    try { setUsers(await fetchUsers()); } catch { /* ignore */ }
+  }, []);
 
   useEffect(() => {
     fetchTasks().then(setTasks).catch(() => {});
     reloadAgents();
     reloadProjects();
+    reloadUsers();
     const ws = openLiveSocket((msg) => {
       if (msg.type === 'task_changed') {
         setTasks((prev) => upsert(prev, msg.task));
         reloadProjects();
+        reloadUsers();
       } else if (msg.type === 'agent_changed') {
         reloadAgents();
       }
     });
     return () => ws.close();
-  }, [reloadAgents, reloadProjects]);
+  }, [reloadAgents, reloadProjects, reloadUsers]);
 
   const visibleTasks = useMemo(
-    () => filterProject === 'all' ? tasks : tasks.filter((t) => t.project === filterProject),
-    [tasks, filterProject],
+    () => tasks.filter((t) =>
+      (filterProject === 'all' || t.project === filterProject) &&
+      (filterUser === 'all' || t.user_id === filterUser),
+    ),
+    [tasks, filterProject, filterUser],
   );
   const grouped = useMemo(() => groupByStage(visibleTasks), [visibleTasks]);
 
@@ -74,6 +86,7 @@ export default function App() {
         title: newTitle.trim(),
         description: newDesc.trim(),
         project: (newProject.trim() || 'default'),
+        user_id: (newUser.trim() || 'default'),
       });
       setNewTitle('');
       setNewDesc('');
@@ -99,6 +112,16 @@ export default function App() {
             {projects.map((p) => <option key={p} value={p} />)}
           </datalist>
           <input
+            className="proj"
+            placeholder="user_id"
+            value={newUser}
+            onChange={(e) => setNewUser(e.target.value)}
+            list="known-users"
+          />
+          <datalist id="known-users">
+            {users.map((u) => <option key={u} value={u} />)}
+          </datalist>
+          <input
             placeholder="Original requirement title..."
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
@@ -115,6 +138,11 @@ export default function App() {
           <select value={filterProject} onChange={(e) => setFilterProject(e.target.value)}>
             <option value="all">All</option>
             {projects.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+          <label>User:</label>
+          <select value={filterUser} onChange={(e) => setFilterUser(e.target.value)}>
+            <option value="all">All</option>
+            {users.map((u) => <option key={u} value={u}>{u}</option>)}
           </select>
         </div>
       </header>
@@ -140,6 +168,7 @@ export default function App() {
                 <span className={`status ${a.status}`}>{a.status}</span>
                 <span className="caps">caps: {a.capabilities.join(', ') || '(none)'}</span>
                 <span className="caps">projects: {(a.projects || []).join(', ')}</span>
+                <span className="caps">users: {(a.user_ids || []).join(', ')}</span>
               </li>
             ))}
           </ul>
@@ -184,6 +213,7 @@ function TaskCard({ task, onSelect }) {
       <div className="meta">
         <span>#{task.id}</span>
         <span className="proj-chip">{task.project}</span>
+        <span className="user-chip">@{task.user_id}</span>
         {task.parent_id ? <span>↑ #{task.parent_id}</span> : null}
         {task.assigned_agent_id ? <span className="busy">⚙ working</span> : null}
         {task.retry_count > 0 ? <span className="retry">retry {task.retry_count}</span> : null}
@@ -248,6 +278,7 @@ function TaskDrawer({ taskId, onClose, onChange }) {
         </header>
         <section>
           <div className="kv"><span>project</span><strong>{task.project}</strong></div>
+          <div className="kv"><span>user_id</span><strong>{task.user_id}</strong></div>
           <div className="kv"><span>type</span><strong>{task.type}</strong></div>
           <div className="kv"><span>stage</span><strong>{task.stage}</strong></div>
           <div className="kv"><span>status</span><strong>{task.status}</strong></div>

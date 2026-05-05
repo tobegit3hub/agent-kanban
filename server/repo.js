@@ -4,12 +4,12 @@ const now = () => new Date().toISOString();
 
 // ----- tasks -----
 
-export function createTask({ project = 'default', type, parent_id = null, title, description = '', stage = 'backlog' }) {
+export function createTask({ project = 'default', user_id = 'default', type, parent_id = null, title, description = '', stage = 'backlog' }) {
   const ts = now();
   const info = db.prepare(`
-    INSERT INTO tasks (project, type, parent_id, title, description, stage, status, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)
-  `).run(project, type, parent_id, title, description, stage, ts, ts);
+    INSERT INTO tasks (project, user_id, type, parent_id, title, description, stage, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+  `).run(project, user_id, type, parent_id, title, description, stage, ts, ts);
   return getTask(info.lastInsertRowid);
 }
 
@@ -70,6 +70,10 @@ export function listProjects() {
   return db.prepare('SELECT DISTINCT project FROM tasks ORDER BY project').all().map((r) => r.project);
 }
 
+export function listUsers() {
+  return db.prepare('SELECT DISTINCT user_id FROM tasks ORDER BY user_id').all().map((r) => r.user_id);
+}
+
 // ----- artifacts -----
 
 export function addArtifact({ task_id, stage, kind, content, agent_id = null }) {
@@ -87,20 +91,22 @@ export function listArtifacts(taskId) {
 
 // ----- agents -----
 
-export function upsertAgent({ id, name, capabilities, projects, status }) {
+export function upsertAgent({ id, name, capabilities, projects, user_ids, status }) {
   const ts = now();
   const caps = JSON.stringify(capabilities || []);
   const projs = JSON.stringify(projects && projects.length ? projects : ['*']);
+  const users = JSON.stringify(user_ids && user_ids.length ? user_ids : ['*']);
   db.prepare(`
-    INSERT INTO agents (id, name, capabilities, projects, status, last_seen)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO agents (id, name, capabilities, projects, user_ids, status, last_seen)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       name = excluded.name,
       capabilities = excluded.capabilities,
       projects = excluded.projects,
+      user_ids = excluded.user_ids,
       status = excluded.status,
       last_seen = excluded.last_seen
-  `).run(id, name, caps, projs, status, ts);
+  `).run(id, name, caps, projs, users, status, ts);
   return getAgent(id);
 }
 
@@ -124,6 +130,7 @@ function decodeAgent(row) {
     ...row,
     capabilities: safeJson(row.capabilities, []),
     projects: safeJson(row.projects, ['*']),
+    user_ids: safeJson(row.user_ids, ['*']),
   };
 }
 

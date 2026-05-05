@@ -1,14 +1,14 @@
 // Sample WebSocket agent client.
 //
-// Connects to the kanban server, registers with declared capabilities and a
-// project allow-list, and for each task it receives produces a plausible
-// artifact and (for splitting stages) a small set of child tasks. Used to
-// demonstrate end-to-end flow.
+// Connects to the kanban server, registers with declared capabilities, a
+// project allow-list, and a user_id allow-list. For each task it receives it
+// produces a plausible artifact and (for splitting stages) a small set of
+// child tasks. Used to demonstrate end-to-end flow.
 //
 // Usage:
 //   node agent/client.js --capabilities=split_original,split_user,design,implement,review,test
-//   node agent/client.js --name=dev1 --capabilities=implement --projects=alpha
-//   node agent/client.js --name=anywhere --capabilities=review --projects=*
+//   node agent/client.js --name=dev1 --capabilities=implement --projects=alpha --user_ids=alice
+//   node agent/client.js --name=anywhere --capabilities=review --projects=* --user_ids=*
 //   AGENT_FAIL_RATE=0.3 node agent/client.js ...   # demo blocked state
 
 import WebSocket from 'ws';
@@ -20,13 +20,15 @@ const capabilities = (args.capabilities || process.env.AGENT_CAPS || 'implement'
   .split(',').map((s) => s.trim()).filter(Boolean);
 const projects = (args.projects || process.env.AGENT_PROJECTS || '*')
   .split(',').map((s) => s.trim()).filter(Boolean);
+const user_ids = (args.user_ids || process.env.AGENT_USER_IDS || '*')
+  .split(',').map((s) => s.trim()).filter(Boolean);
 const failRate = Number(process.env.AGENT_FAIL_RATE || '0');
 
 const ws = new WebSocket(url);
 
 ws.on('open', () => {
-  console.log(`[${name}] connected, caps=${capabilities.join(',')}, projects=${projects.join(',')}`);
-  send({ type: 'register', name, capabilities, projects });
+  console.log(`[${name}] connected, caps=${capabilities.join(',')}, projects=${projects.join(',')}, users=${user_ids.join(',')}`);
+  send({ type: 'register', name, capabilities, projects, user_ids });
 });
 
 ws.on('message', async (raw) => {
@@ -45,7 +47,7 @@ ws.on('close', () => {
 });
 
 async function handleTask({ task, parent, context_artifacts, capability }) {
-  console.log(`[${name}] picked up task #${task.id} project=${task.project} (${task.type}/${task.stage}) cap=${capability}`);
+  console.log(`[${name}] picked up task #${task.id} project=${task.project} user=${task.user_id} (${task.type}/${task.stage}) cap=${capability}`);
   send({ type: 'task_progress', task_id: task.id, message: `working on ${capability}` });
   await sleep(400 + Math.random() * 800);
 
