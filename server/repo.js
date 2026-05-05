@@ -4,12 +4,12 @@ const now = () => new Date().toISOString();
 
 // ----- tasks -----
 
-export function createTask({ type, parent_id = null, title, description = '', stage = 'backlog' }) {
+export function createTask({ project = 'default', type, parent_id = null, title, description = '', stage = 'backlog' }) {
   const ts = now();
   const info = db.prepare(`
-    INSERT INTO tasks (type, parent_id, title, description, stage, status, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)
-  `).run(type, parent_id, title, description, stage, ts, ts);
+    INSERT INTO tasks (project, type, parent_id, title, description, stage, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+  `).run(project, type, parent_id, title, description, stage, ts, ts);
   return getTask(info.lastInsertRowid);
 }
 
@@ -66,6 +66,10 @@ export function tasksAssignedToAgent(agentId) {
   return db.prepare(`SELECT * FROM tasks WHERE assigned_agent_id = ? AND status = 'in_progress'`).all(agentId);
 }
 
+export function listProjects() {
+  return db.prepare('SELECT DISTINCT project FROM tasks ORDER BY project').all().map((r) => r.project);
+}
+
 // ----- artifacts -----
 
 export function addArtifact({ task_id, stage, kind, content, agent_id = null }) {
@@ -83,18 +87,20 @@ export function listArtifacts(taskId) {
 
 // ----- agents -----
 
-export function upsertAgent({ id, name, capabilities, status }) {
+export function upsertAgent({ id, name, capabilities, projects, status }) {
   const ts = now();
   const caps = JSON.stringify(capabilities || []);
+  const projs = JSON.stringify(projects && projects.length ? projects : ['*']);
   db.prepare(`
-    INSERT INTO agents (id, name, capabilities, status, last_seen)
-    VALUES (?, ?, ?, ?, ?)
+    INSERT INTO agents (id, name, capabilities, projects, status, last_seen)
+    VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       name = excluded.name,
       capabilities = excluded.capabilities,
+      projects = excluded.projects,
       status = excluded.status,
       last_seen = excluded.last_seen
-  `).run(id, name, caps, status, ts);
+  `).run(id, name, caps, projs, status, ts);
   return getAgent(id);
 }
 
@@ -106,14 +112,19 @@ export function setAgentStatus(id, status) {
 export function getAgent(id) {
   const row = db.prepare('SELECT * FROM agents WHERE id = ?').get(id);
   if (!row) return null;
-  return { ...row, capabilities: safeJson(row.capabilities, []) };
+  return decodeAgent(row);
 }
 
 export function listAgents() {
-  return db.prepare('SELECT * FROM agents ORDER BY name').all().map((row) => ({
+  return db.prepare('SELECT * FROM agents ORDER BY name').all().map(decodeAgent);
+}
+
+function decodeAgent(row) {
+  return {
     ...row,
     capabilities: safeJson(row.capabilities, []),
-  }));
+    projects: safeJson(row.projects, ['*']),
+  };
 }
 
 // ----- events -----

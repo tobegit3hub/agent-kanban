@@ -3,6 +3,7 @@ import {
   createTask,
   deleteTask,
   fetchAgents,
+  fetchProjects,
   fetchTaskDetail,
   fetchTasks,
   openLiveSocket,
@@ -30,34 +31,50 @@ const TYPE_COLOR = {
 export default function App() {
   const [tasks, setTasks] = useState([]);
   const [agents, setAgents] = useState([]);
+  const [projects, setProjects] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
+  const [filterProject, setFilterProject] = useState('all');
   const [newTitle, setNewTitle] = useState('');
   const [newDesc, setNewDesc] = useState('');
+  const [newProject, setNewProject] = useState('default');
 
   const reloadAgents = useCallback(async () => {
     try { setAgents(await fetchAgents()); } catch { /* ignore */ }
+  }, []);
+  const reloadProjects = useCallback(async () => {
+    try { setProjects(await fetchProjects()); } catch { /* ignore */ }
   }, []);
 
   useEffect(() => {
     fetchTasks().then(setTasks).catch(() => {});
     reloadAgents();
+    reloadProjects();
     const ws = openLiveSocket((msg) => {
       if (msg.type === 'task_changed') {
         setTasks((prev) => upsert(prev, msg.task));
+        reloadProjects();
       } else if (msg.type === 'agent_changed') {
         reloadAgents();
       }
     });
     return () => ws.close();
-  }, [reloadAgents]);
+  }, [reloadAgents, reloadProjects]);
 
-  const grouped = useMemo(() => groupByStage(tasks), [tasks]);
+  const visibleTasks = useMemo(
+    () => filterProject === 'all' ? tasks : tasks.filter((t) => t.project === filterProject),
+    [tasks, filterProject],
+  );
+  const grouped = useMemo(() => groupByStage(visibleTasks), [visibleTasks]);
 
   async function onSubmit(e) {
     e.preventDefault();
     if (!newTitle.trim()) return;
     try {
-      await createTask({ title: newTitle.trim(), description: newDesc.trim() });
+      await createTask({
+        title: newTitle.trim(),
+        description: newDesc.trim(),
+        project: (newProject.trim() || 'default'),
+      });
       setNewTitle('');
       setNewDesc('');
       // Live-update WS will deliver the new task via `task_changed`.
@@ -72,6 +89,16 @@ export default function App() {
         <h1>Agent Kanban</h1>
         <form className="new-task" onSubmit={onSubmit}>
           <input
+            className="proj"
+            placeholder="project"
+            value={newProject}
+            onChange={(e) => setNewProject(e.target.value)}
+            list="known-projects"
+          />
+          <datalist id="known-projects">
+            {projects.map((p) => <option key={p} value={p} />)}
+          </datalist>
+          <input
             placeholder="Original requirement title..."
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
@@ -83,6 +110,13 @@ export default function App() {
           />
           <button type="submit">Create</button>
         </form>
+        <div className="filter">
+          <label>Project:</label>
+          <select value={filterProject} onChange={(e) => setFilterProject(e.target.value)}>
+            <option value="all">All</option>
+            {projects.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </div>
       </header>
       <main className="layout">
         <div className="board">
@@ -103,8 +137,9 @@ export default function App() {
               <li key={a.id}>
                 <span className={`dot ${a.status}`} />
                 <strong>{a.name}</strong>
-                <span className="caps">{a.capabilities.join(', ') || '(none)'}</span>
                 <span className={`status ${a.status}`}>{a.status}</span>
+                <span className="caps">caps: {a.capabilities.join(', ') || '(none)'}</span>
+                <span className="caps">projects: {(a.projects || []).join(', ')}</span>
               </li>
             ))}
           </ul>
@@ -148,6 +183,7 @@ function TaskCard({ task, onSelect }) {
       </div>
       <div className="meta">
         <span>#{task.id}</span>
+        <span className="proj-chip">{task.project}</span>
         {task.parent_id ? <span>↑ #{task.parent_id}</span> : null}
         {task.assigned_agent_id ? <span className="busy">⚙ working</span> : null}
         {task.retry_count > 0 ? <span className="retry">retry {task.retry_count}</span> : null}
@@ -211,6 +247,7 @@ function TaskDrawer({ taskId, onClose, onChange }) {
           <button className="close" onClick={onClose}>×</button>
         </header>
         <section>
+          <div className="kv"><span>project</span><strong>{task.project}</strong></div>
           <div className="kv"><span>type</span><strong>{task.type}</strong></div>
           <div className="kv"><span>stage</span><strong>{task.stage}</strong></div>
           <div className="kv"><span>status</span><strong>{task.status}</strong></div>

@@ -8,7 +8,7 @@ export function registerRoutes(app) {
   });
 
   app.post('/api/tasks', async (req, reply) => {
-    const { title, description = '' } = req.body || {};
+    const { title, description = '', project = 'default' } = req.body || {};
     if (!title || typeof title !== 'string') {
       reply.code(400);
       return { error: 'title required' };
@@ -17,7 +17,11 @@ export function registerRoutes(app) {
       reply.code(400);
       return { error: 'description must be a string' };
     }
-    const task = dispatcher.createTopLevelTask({ title, description });
+    if (typeof project !== 'string' || !project.trim()) {
+      reply.code(400);
+      return { error: 'project must be a non-empty string' };
+    }
+    const task = dispatcher.createTopLevelTask({ project: project.trim(), title, description });
     return { task };
   });
 
@@ -50,5 +54,9 @@ export function registerRoutes(app) {
 
   app.get('/api/agents', async () => {
     return { agents: repo.listAgents() };
+  });
+
+  app.get('/api/projects', async () => {
+    return { projects: repo.listProjects() };
   });
 }

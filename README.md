@@ -58,6 +58,32 @@ node agent/client.js --name=tester   --capabilities=test
 Open http://127.0.0.1:4000, type a title, click **Create**, and watch the card
 walk across the board as agents pick it up.
 
+### Project-scoped teams
+
+A *project* is a free-form tag attached to every task (defaults to
+`default`). Agents can declare which projects they serve via `--projects=`;
+the dispatcher only assigns a task to an agent whose project list contains
+the task's project (or `*`, which means "any project").
+
+The `agent/team.js` launcher spins up the canonical 5-role team — PM,
+architect, reviewer, tester, and N parallel devs — all bound to one project:
+
+```bash
+# Spawn one team per project, in separate terminals:
+npm run team -- --project=alpha --devs=2
+npm run team -- --project=beta  --devs=3
+
+# Then create tasks in each project from the UI (the "project" input on the
+# topbar) or via the API:
+curl -X POST http://127.0.0.1:4000/api/tasks \
+  -H 'content-type: application/json' \
+  -d '{"title":"Build login","project":"alpha"}'
+```
+
+Tasks created in `alpha` are only ever picked up by `*-alpha` agents, and
+vice versa. The board has a project filter in the topbar and shows a project
+chip on every card.
+
 ### Frontend dev mode
 
 ```bash
@@ -70,7 +96,7 @@ npm run web:dev              # vite dev server on :5173 with API/WS proxy
 **Client → Server**
 
 ```json
-{ "type": "register", "name": "coder", "capabilities": ["implement"] }
+{ "type": "register", "name": "coder", "capabilities": ["implement"], "projects": ["alpha","beta"] }
 { "type": "task_progress", "task_id": 17, "message": "..." }
 { "type": "task_completed", "task_id": 17,
   "artifacts": [ { "kind": "code", "content": "..." } ],
@@ -109,6 +135,7 @@ The UI subscribes to a fan-out channel and reloads on
 | POST   | `/api/tasks/:id/unblock`| reset retry counter and re-queue   |
 | DELETE | `/api/tasks/:id`        | delete (cascades to descendants)   |
 | GET    | `/api/agents`           | connected/known agents             |
+| GET    | `/api/projects`         | distinct project tags in use       |
 
 ## Demoing failure
 

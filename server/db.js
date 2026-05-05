@@ -15,3 +15,14 @@ db.pragma('foreign_keys = ON');
 
 const schema = readFileSync(resolve(here, 'schema.sql'), 'utf8');
 db.exec(schema);
+
+// Idempotent column migrations for DBs created before a column existed.
+ensureColumn('tasks', 'project', `TEXT NOT NULL DEFAULT 'default'`);
+ensureColumn('agents', 'projects', `TEXT NOT NULL DEFAULT '["*"]'`);
+
+function ensureColumn(table, column, ddl) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!cols.some((c) => c.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+  }
+}

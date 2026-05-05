@@ -1,12 +1,14 @@
 // Sample WebSocket agent client.
 //
-// Connects to the kanban server, registers with declared capabilities, and for
-// each task it receives produces a plausible artifact and (for splitting
-// stages) a small set of child tasks. Used to demonstrate end-to-end flow.
+// Connects to the kanban server, registers with declared capabilities and a
+// project allow-list, and for each task it receives produces a plausible
+// artifact and (for splitting stages) a small set of child tasks. Used to
+// demonstrate end-to-end flow.
 //
 // Usage:
 //   node agent/client.js --capabilities=split_original,split_user,design,implement,review,test
-//   node agent/client.js --name=impl-bot --capabilities=implement
+//   node agent/client.js --name=dev1 --capabilities=implement --projects=alpha
+//   node agent/client.js --name=anywhere --capabilities=review --projects=*
 //   AGENT_FAIL_RATE=0.3 node agent/client.js ...   # demo blocked state
 
 import WebSocket from 'ws';
@@ -16,13 +18,15 @@ const url = args.url || process.env.KANBAN_URL || 'ws://127.0.0.1:4000/ws/agent'
 const name = args.name || process.env.AGENT_NAME || `agent-${Math.random().toString(36).slice(2, 6)}`;
 const capabilities = (args.capabilities || process.env.AGENT_CAPS || 'implement')
   .split(',').map((s) => s.trim()).filter(Boolean);
+const projects = (args.projects || process.env.AGENT_PROJECTS || '*')
+  .split(',').map((s) => s.trim()).filter(Boolean);
 const failRate = Number(process.env.AGENT_FAIL_RATE || '0');
 
 const ws = new WebSocket(url);
 
 ws.on('open', () => {
-  console.log(`[${name}] connected, capabilities=${capabilities.join(',')}`);
-  send({ type: 'register', name, capabilities });
+  console.log(`[${name}] connected, caps=${capabilities.join(',')}, projects=${projects.join(',')}`);
+  send({ type: 'register', name, capabilities, projects });
 });
 
 ws.on('message', async (raw) => {
@@ -41,7 +45,7 @@ ws.on('close', () => {
 });
 
 async function handleTask({ task, parent, context_artifacts, capability }) {
-  console.log(`[${name}] picked up task #${task.id} (${task.type}/${task.stage}) cap=${capability}`);
+  console.log(`[${name}] picked up task #${task.id} project=${task.project} (${task.type}/${task.stage}) cap=${capability}`);
   send({ type: 'task_progress', task_id: task.id, message: `working on ${capability}` });
   await sleep(400 + Math.random() * 800);
 

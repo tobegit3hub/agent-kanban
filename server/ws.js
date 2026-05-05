@@ -76,12 +76,13 @@ function handleAgentMessage(ws, msg, ctx) {
     const id = msg.agent_id || nanoid(10);
     const name = msg.name || `agent-${id.slice(0, 4)}`;
     const capabilities = Array.isArray(msg.capabilities) ? msg.capabilities : [];
-    repo.upsertAgent({ id, name, capabilities, status: 'online' });
-    agentSockets.set(id, { ws, name, capabilities, busy: false, lastPong: Date.now() });
+    const projects = Array.isArray(msg.projects) && msg.projects.length ? msg.projects : ['*'];
+    repo.upsertAgent({ id, name, capabilities, projects, status: 'online' });
+    agentSockets.set(id, { ws, name, capabilities, projects, busy: false, lastPong: Date.now() });
     ctx.agentId = id;
     send(ws, { type: 'welcome', agent_id: id });
     broadcastWeb({ type: 'agent_changed', agent: repo.getAgent(id) });
-    repo.logEvent({ type: 'agent_online', payload: { agent_id: id, name, capabilities } });
+    repo.logEvent({ type: 'agent_online', payload: { agent_id: id, name, capabilities, projects } });
     dispatcher?.kick();
     return;
   }
@@ -145,14 +146,20 @@ function handleAgentDisconnect(agentId) {
   dispatcher?.kick();
 }
 
-export function pickIdleAgent(capability) {
+export function pickIdleAgent(capability, project) {
   for (const [id, conn] of agentSockets) {
     if (conn.busy) continue;
     if (!conn.capabilities.includes(capability)) continue;
+    if (!agentServesProject(conn, project)) continue;
     if (conn.ws.readyState !== conn.ws.OPEN) continue;
     return id;
   }
   return null;
+}
+
+function agentServesProject(conn, project) {
+  const list = conn.projects || ['*'];
+  return list.includes('*') || list.includes(project);
 }
 
 export function sendToAgent(agentId, message) {

@@ -9,6 +9,7 @@
     "dev": "node --watch server/index.js",
     "agent": "node agent/client.js",
     "agent:all": "node agent/client.js --capabilities=split_original,split_user,design,implement,review,test",
+    "team": "node agent/team.js",
     "web:dev": "cd web && npm run dev",
     "web:build": "cd web && npm install && npm run build",
     "build": "npm run web:build",
