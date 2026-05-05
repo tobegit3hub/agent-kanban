@@ -1,0 +1,48 @@
+export async function fetchTasks() {
+  const r = await fetch('/api/tasks');
+  if (!r.ok) throw new Error('failed to fetch tasks');
+  const data = await r.json();
+  return data.tasks;
+}
+
+export async function fetchTaskDetail(id) {
+  const r = await fetch(`/api/tasks/${id}`);
+  if (!r.ok) throw new Error('failed to fetch task');
+  return r.json();
+}
+
+export async function createTask({ title, description }) {
+  const r = await fetch('/api/tasks', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title, description }),
+  });
+  if (!r.ok) throw new Error('failed to create task');
+  return (await r.json()).task;
+}
+
+export async function unblockTask(id) {
+  const r = await fetch(`/api/tasks/${id}/unblock`, { method: 'POST' });
+  if (!r.ok) throw new Error('failed to unblock');
+  return (await r.json()).task;
+}
+
+export async function deleteTask(id) {
+  const r = await fetch(`/api/tasks/${id}`, { method: 'DELETE' });
+  if (!r.ok) throw new Error('failed to delete');
+}
+
+export async function fetchAgents() {
+  const r = await fetch('/api/agents');
+  if (!r.ok) throw new Error('failed to fetch agents');
+  return (await r.json()).agents;
+}
+
+export function openLiveSocket(onMessage) {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const ws = new WebSocket(`${proto}//${location.host}/ws/web`);
+  ws.onmessage = (e) => {
+    try { onMessage(JSON.parse(e.data)); } catch { /* ignore */ }
+  };
+  return ws;
+}
